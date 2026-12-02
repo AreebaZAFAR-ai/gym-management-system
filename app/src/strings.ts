@@ -22,6 +22,9 @@ export const t = {
     done: 'Done',
   },
   login: {
+    welcome: 'Welcome back',
+    subtitle: 'Log in with your mobile number to continue.',
+    loggingIn: 'Logging in…',
     phone: 'Mobile number',
     phonePlaceholder: '300 1234567',
     password: 'Password',
