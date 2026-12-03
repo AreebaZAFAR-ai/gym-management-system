@@ -10,7 +10,7 @@ export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymA
   const root = `${baseUrl.replace(/\/$/, '')}/v1`;
   let token: string | null = null;
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     let payload: BodyInit | undefined;
@@ -21,7 +21,7 @@ export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymA
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res: Response;
     try {
       res = await fetch(`${root}/${path}`, { method, headers, body: payload, signal: controller.signal });
@@ -55,8 +55,12 @@ export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymA
    * fetch with expo/fetch, which rejects React Native's { uri, name, type } file parts
    * ("Unsupported FormDataPart implementation") before sending anything. React Native's XHR
    * reads the file from its uri natively. Longer timeout, since a screenshot on mobile data is slow.
+   *
+   * Where there is no XMLHttpRequest (Node, e.g. the contract tests, which pass a real Blob),
+   * falls back to fetch with the same headers, timeout and response handling.
    */
   function upload<T>(path: string, form: FormData): Promise<T> {
+    if (typeof XMLHttpRequest === 'undefined') return request<T>('POST', path, form, UPLOAD_TIMEOUT_MS);
     return new Promise<T>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${root}/${path}`);
