@@ -25,7 +25,7 @@ type BrandFile = {
   receptionWhatsapp: string;
 };
 
-const gym = process.env.GYM ?? 'ironhouse';
+const gym = process.env.GYM ?? 'fitness';
 const brandPath = path.join(__dirname, 'brands', `${gym}.json`);
 if (!fs.existsSync(brandPath)) {
   throw new Error(`No brand file at brands/${gym}.json. See README "Adding a gym".`);
@@ -113,6 +113,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     reactCompiler: true,
   },
   extra: {
+      eas: {
+    projectId: '046abc66-bb6e-4e62-ae15-51810d4eea83',
+  },
     brand: {
       id: brand.id,
       name: brand.name,

@@ -1,18 +1,37 @@
+
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "API_URL": "mock" }
+      "env": {
+        "API_URL": "mock",
+        "GYM": "fitness"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "GYM": "fitness",
+        "API_URL": "https://gymapi-production-ed1f7031.up.railway.app"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "GYM": "fitness",
+        "API_URL": "https://gymapi-production-ed1f7031.up.railway.app"
+      }
     }
   },
-  "submit": { "production": {} }
+  "submit": {
+    "production": {}
+  }
 }

@@ -3,6 +3,7 @@ import { ApiError } from './types';
 import { t } from '../strings';
 
 const TIMEOUT_MS = 15_000;
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 /** REST client for the NestJS API. All routes under /v1, bearer token, `{ message }` errors. */
 export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymApi {
@@ -30,15 +31,49 @@ export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymA
       clearTimeout(timer);
     }
 
-    if (res.status === 204) return null as T;
-    const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
-    if (!res.ok) {
+    return handle<T>(path, res.status, res.status === 204 ? '' : await res.text());
+  }
+
+  function handle<T>(path: string, status: number, text: string): T {
+    if (status === 204) return null as T;
+    let data: { message?: string } | null = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      // A proxy error page (HTML) instead of the API's JSON.
+    }
+    if (status < 200 || status >= 300) {
       // Login failures are also 401 but must show their own message.
-      if (res.status === 401 && path !== 'auth/login') onUnauthorized();
-      throw new ApiError(data?.message ?? `Request failed (${res.status})`, res.status);
+      if (status === 401 && path !== 'auth/login') onUnauthorized();
+      throw new ApiError(data?.message ?? `Request failed (${status})`, status);
     }
     return data as T;
+  }
+
+  /**
+   * Multipart upload of a local file. Uses XMLHttpRequest, not fetch: Expo replaces the global
+   * fetch with expo/fetch, which rejects React Native's { uri, name, type } file parts
+   * ("Unsupported FormDataPart implementation") before sending anything. React Native's XHR
+   * reads the file from its uri natively. Longer timeout, since a screenshot on mobile data is slow.
+   */
+  function upload<T>(path: string, form: FormData): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${root}/${path}`);
+      xhr.setRequestHeader('Accept', 'application/json');
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.timeout = UPLOAD_TIMEOUT_MS;
+      xhr.onload = () => {
+        try {
+          resolve(handle<T>(path, xhr.status, xhr.responseText));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      xhr.onerror = () => reject(new ApiError(t.common.networkError, 0, true));
+      xhr.ontimeout = () => reject(new ApiError(t.common.networkError, 0, true));
+      xhr.send(form);
+    });
   }
 
   const get = <T>(p: string) => request<T>('GET', p);
@@ -65,7 +100,7 @@ export function createHttpApi(baseUrl: string, onUnauthorized: () => void): GymA
       const form = new FormData();
       // React Native's FormData accepts { uri, name, type } file descriptors.
       form.append('file', file as unknown as Blob);
-      return post('me/payment-proofs', form);
+      return upload('me/payment-proofs', form);
     },
     requestFreeze: (body) => post('me/freeze', body),
 
